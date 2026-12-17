@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1280px; height: 400px; }
+  body {
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif;
+    background: #0b1120;
+    color: #e5edf7;
+    overflow: hidden;
+    position: relative;
+  }
+  .grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(148,163,184,.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148,163,184,.06) 1px, transparent 1px);
+    background-size: 32px 32px;
+    mask-image: radial-gradient(ellipse 80% 90% at 30% 50%, #000 30%, transparent 85%);
+  }
+  .glow-a { position: absolute; width: 620px; height: 620px; left: -160px; top: -260px;
+    background: radial-gradient(circle, rgba(45,212,191,.22), transparent 62%); }
+  .glow-b { position: absolute; width: 700px; height: 700px; right: -220px; bottom: -380px;
+    background: radial-gradient(circle, rgba(99,102,241,.25), transparent 62%); }
+  .wrap { position: relative; display: flex; align-items: center; height: 100%; padding: 0 72px; gap: 56px; }
+  .left { flex: 1; }
+  .badge { display: inline-flex; align-items: center; gap: 8px; font: 500 13px/1 "SF Mono", Menlo, monospace;
+    color: #5eead4; background: rgba(45,212,191,.08); border: 1px solid rgba(45,212,191,.28);
+    padding: 7px 12px; border-radius: 999px; letter-spacing: .02em; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #2dd4bf; box-shadow: 0 0 10px #2dd4bf; }
+  h1 { margin-top: 22px; font: 700 64px/1 "SF Mono", Menlo, monospace; letter-spacing: -.03em; }
+  h1 .dim { color: #64748b; }
+  h1 .acc { background: linear-gradient(90deg, #5eead4, #818cf8); -webkit-background-clip: text; color: transparent; }
+  p.sub { margin-top: 18px; font-size: 22px; line-height: 1.4; color: #a5b4c8; max-width: 560px; }
+  p.sub b { color: #e5edf7; font-weight: 600; }
+  .chips { margin-top: 26px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .chip { font: 500 13px/1 "SF Mono", Menlo, monospace; color: #cbd5e1; padding: 8px 11px; border-radius: 8px;
+    background: rgba(148,163,184,.08); border: 1px solid rgba(148,163,184,.16); }
+  .term { width: 470px; border-radius: 14px; background: rgba(15,23,42,.88);
+    border: 1px solid rgba(148,163,184,.18);
+    box-shadow: 0 30px 80px -20px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.02) inset; overflow: hidden; }
+  .bar { display: flex; align-items: center; gap: 7px; padding: 12px 14px; border-bottom: 1px solid rgba(148,163,184,.12); }
+  .bar i { width: 11px; height: 11px; border-radius: 50%; background: #334155; display: block; }
+  .bar span { margin-left: 10px; font: 500 12px/1 "SF Mono", Menlo, monospace; color: #64748b; }
+  pre { padding: 16px 20px 18px; font: 14px/1.6 "SF Mono", Menlo, monospace; color: #cbd5e1; }
+  .k { color: #94a3b8; } .add { color: #4ade80; } .chg { color: #fbbf24; } .del { color: #f87171; }
+  .m { color: #475569; } .ok { color: #5eead4; } .fn { color: #818cf8; }
+</style>
+</head>
+<body>
+  <div class="grid"></div><div class="glow-a"></div><div class="glow-b"></div>
+  <div class="wrap">
+    <div class="left">
+      <div class="badge"><span class="dot"></span>MCP server · agent skill</div>
+      <h1><span class="dim">dokploy</span><span class="acc">-mcp</span></h1>
+      <p class="sub">Let AI agents run <b>Dokploy</b> without ever wiping an env: <b>masked reads</b>, merged and verified writes.</p>
+      <div class="chips">
+        <span class="chip">env-read</span><span class="chip">env-set</span><span class="chip">env-unset</span>
+        <span class="chip">service-deploy</span><span class="chip">multi-instance</span>
+      </div>
+    </div>
+    <div class="term">
+      <div class="bar"><i></i><i></i><i></i><span>env-set · compose · dry run</span></div>
+<pre><span class="m">// current env, masked</span>
+<span class="k">DATABASE_URL</span>=<span class="m">***</span>
+<span class="k">FEATURE_FLAG</span>=<span class="m">***</span>
+
+<span class="fn">diff</span> <span class="m">(keys only, no values)</span>
+<span class="add">+ SENTRY_DSN</span>
+<span class="chg">~ FEATURE_FLAG</span>
+<span class="del">- LEGACY_TOKEN</span>
+
+<span class="ok">✓ written · read back · verified</span>
+<span class="m">  saving does not redeploy</span></pre>
+    </div>
+  </div>
+</body>
+</html>

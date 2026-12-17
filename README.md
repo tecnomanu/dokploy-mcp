@@ -1,3 +1,5 @@
+![dokploy-mcp: let AI agents run Dokploy without ever wiping an env](docs/assets/banner.png)
+
 # Dokploy MCP (safe env)
 
 An MCP server for [Dokploy](https://dokploy.com) that lets AI agents change environment variables
