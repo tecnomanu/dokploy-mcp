@@ -45,6 +45,25 @@ describe("redactSensitive", () => {
     });
   });
 
+  it("walks an object under a matching key instead of hiding it", () => {
+    const input = {
+      environment: { environmentId: "env-1", name: "production", env: "A=1" },
+      project: { projectId: "p-1", env: "B=2" },
+    };
+    const out = redactSensitive(input, DEFAULT_REDACTED_FIELDS);
+    expect(out.environment).toEqual({
+      environmentId: "env-1",
+      name: "production",
+      env: "[REDACTED]",
+    });
+    expect(out.project.env).toBe("[REDACTED]");
+  });
+
+  it("still hides a string under a matching key", () => {
+    const out = redactSensitive({ environment: "A=1\nB=2" }, DEFAULT_REDACTED_FIELDS);
+    expect(out.environment).toBe("[REDACTED]");
+  });
+
   it("leaves non-sensitive fields untouched", () => {
     const data = { appName: "web", domain: "example.com", port: 3000, https: true };
     expect(redact(data)).toEqual(data);

@@ -67,7 +67,9 @@ function walk(value: unknown, suffixes: string[], seen: WeakSet<object>): unknow
     for (const [key, val] of Object.entries(value)) {
       if (key === "__proto__" || key === "constructor" || key === "prototype") continue;
       const loweredKey = key.toLowerCase();
-      if (suffixes.some((suffix) => loweredKey.endsWith(suffix))) {
+      // A matching key that holds an object (e.g. Dokploy's `environment` relation) is walked, not hidden:
+      // secrets are scalar values, and hiding the object would drop ids an agent needs.
+      if (suffixes.some((suffix) => loweredKey.endsWith(suffix)) && !isPlainObject(val)) {
         out[key] = val === null || val === undefined ? val : REDACTED_PLACEHOLDER;
       } else {
         out[key] = walk(val, suffixes, seen);

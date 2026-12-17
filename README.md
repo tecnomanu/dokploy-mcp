@@ -173,6 +173,14 @@ pnpm build
 DOKPLOY_URL=https://dokploy.example.com DOKPLOY_API_KEY=... pnpm live:check
 ```
 
+`scripts/live-write-check.ts` checks the env tools for real: it creates a throwaway project with a
+compose and an application, sets, changes and unsets variables on both, verifies every step, and
+removes the project. It never deploys. Run it only on a server where a throwaway project is fine:
+
+```bash
+DOKPLOY_URL=https://dokploy.example.com DOKPLOY_API_KEY=... pnpm live:write-check
+```
+
 Regenerate the API tools from Dokploy's OpenAPI document with `pnpm generate:all`.
 
 ## License

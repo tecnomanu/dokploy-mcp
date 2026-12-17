@@ -31,7 +31,8 @@
     "precommit": "biome check && pnpm run type-check",
     "test": "vitest run",
     "live:check": "tsx scripts/live-readonly-check.ts",
-    "prepare": "npm run build"
+    "prepare": "npm run build",
+    "live:write-check": "tsx scripts/live-write-check.ts"
   },
   "repository": {
     "type": "git",
