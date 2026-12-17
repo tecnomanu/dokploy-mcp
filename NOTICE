@@ -1,0 +1,14 @@
+Dokploy MCP (safe env fork)
+
+This product is a modified version of Dokploy MCP Server
+(https://github.com/Dokploy/mcp), Copyright 2026 Dokploy Technologies, Inc.,
+licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Changes from the original:
+- Several Dokploy instances in one server (DOKPLOY_<NAME>_URL / _API_KEY,
+  DOKPLOY_CONFIG) and an optional `instance` argument on every tool.
+- Safe tools for environment variables (env-read, env-set, env-unset) that mask
+  values, merge instead of replacing, dry-run by default and verify after writing.
+- service-deploy and service-deployments tools.
+- A "standard" tool preset as the default instead of all tools.
+- A skill (skills/dokploy/SKILL.md) that teaches agents to use the tools safely.

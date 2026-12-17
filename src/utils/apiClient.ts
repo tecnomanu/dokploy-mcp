@@ -1,5 +1,10 @@
-import axios, { type AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from "axios";
-import { getClientConfig } from "./clientConfig.js";
+import axios, {
+  type AxiosError,
+  type AxiosInstance,
+  type AxiosResponse,
+  type InternalAxiosRequestConfig,
+} from "axios";
+import { getClientConfig, resolveInstance } from "./clientConfig.js";
 import { createLogger } from "./logger.js";
 
 // Extend the config interface to include metadata
@@ -12,85 +17,95 @@ interface ExtendedAxiosRequestConfig extends InternalAxiosRequestConfig {
 // Create logger instance for axios client
 const logger = createLogger("AxiosClient");
 
-// Get configuration from existing client config
-const config = getClientConfig();
+const clients = new Map<string, AxiosInstance>();
 
-// Default headers for MCP server context
-const DEFAULT_HEADERS = {
-  "Content-Type": "application/json",
-  Accept: "application/json",
-  ...config.customHeaders,
-  "x-api-key": config.authToken,
-} as const;
+/** Returns the axios client for a configured instance (the default one when omitted). */
+export function getApiClient(instanceName?: string): AxiosInstance {
+  const instance = resolveInstance(instanceName);
+  const cached = clients.get(instance.name);
+  if (cached) return cached;
 
-// Create axios instance with configuration from clientConfig
-// Ensure baseURL includes /api prefix for Dokploy API routes
-const baseURL = `${config.dokployUrl.replace(/\/+$/, "")}/api`;
+  const { timeout } = getClientConfig();
+  const client = axios.create({
+    baseURL: `${instance.url}/api`,
+    timeout,
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      ...instance.customHeaders,
+      "x-api-key": instance.apiKey,
+    },
+  });
+  attachInterceptors(client);
+  clients.set(instance.name, client);
+  return client;
+}
 
-const apiClient = axios.create({
-  baseURL,
-  timeout: config.timeout,
-  headers: DEFAULT_HEADERS,
-});
+/** For tests: drop cached clients. */
+export function resetApiClients(): void {
+  clients.clear();
+}
 
-// Request interceptor - Add request timing and logging
-apiClient.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    // Add request timestamp for performance monitoring
-    (config as ExtendedAxiosRequestConfig).metadata = { startTime: Date.now() };
+function attachInterceptors(apiClient: AxiosInstance): void {
+  // Request interceptor - Add request timing and logging
+  apiClient.interceptors.request.use(
+    (config: InternalAxiosRequestConfig) => {
+      // Add request timestamp for performance monitoring
+      (config as ExtendedAxiosRequestConfig).metadata = { startTime: Date.now() };
 
-    logger.debug("Making API request", {
-      method: config.method?.toUpperCase(),
-      url: config.url,
-      baseURL: config.baseURL,
-      hasData: !!config.data,
-    });
-
-    return config;
-  },
-  (error: AxiosError) => {
-    logger.error("Request interceptor error", { error: error.message });
-    return Promise.reject(error);
-  },
-);
-
-// Response interceptor - Handle responses and errors with proper logging
-apiClient.interceptors.response.use(
-  (response: AxiosResponse) => {
-    // Log response time for performance monitoring
-    const metadata = (response.config as ExtendedAxiosRequestConfig).metadata;
-    const startTime = metadata?.startTime;
-
-    if (startTime) {
-      const duration = Date.now() - startTime;
-      logger.info("API request completed", {
-        method: response.config.method?.toUpperCase(),
-        url: response.config.url,
-        status: response.status,
-        duration: `${duration}ms`,
+      logger.debug("Making API request", {
+        method: config.method?.toUpperCase(),
+        url: config.url,
+        baseURL: config.baseURL,
+        hasData: !!config.data,
       });
-    }
 
-    return response;
-  },
-  (error: AxiosError) => {
-    const { response, request, config } = error;
+      return config;
+    },
+    (error: AxiosError) => {
+      logger.error("Request interceptor error", { error: error.message });
+      return Promise.reject(error);
+    },
+  );
 
-    // Handle different error scenarios with proper logging
-    if (response) {
-      // Server responded with error status
-      handleServerError(response);
-    } else if (request) {
-      // Request was made but no response received
-      handleNetworkError(request, config);
-    } else {
-      // Something else happened
-      handleUnknownError(error);
-    }
+  // Response interceptor - Handle responses and errors with proper logging
+  apiClient.interceptors.response.use(
+    (response: AxiosResponse) => {
+      // Log response time for performance monitoring
+      const metadata = (response.config as ExtendedAxiosRequestConfig).metadata;
+      const startTime = metadata?.startTime;
 
-    return Promise.reject(error);
-  },
-);
+      if (startTime) {
+        const duration = Date.now() - startTime;
+        logger.info("API request completed", {
+          method: response.config.method?.toUpperCase(),
+          url: response.config.url,
+          status: response.status,
+          duration: `${duration}ms`,
+        });
+      }
+
+      return response;
+    },
+    (error: AxiosError) => {
+      const { response, request, config } = error;
+
+      // Handle different error scenarios with proper logging
+      if (response) {
+        // Server responded with error status
+        handleServerError(response);
+      } else if (request) {
+        // Request was made but no response received
+        handleNetworkError(request, config);
+      } else {
+        // Something else happened
+        handleUnknownError(error);
+      }
+
+      return Promise.reject(error);
+    },
+  );
+}
 
 // Helper Functions
 
@@ -146,20 +161,3 @@ function handleUnknownError(error: AxiosError): void {
     stack: error.stack,
   });
 }
-
-// Utility function to update auth token (for MCP context)
-export function setAuthToken(token: string): void {
-  // Update default headers for future requests
-  apiClient.defaults.headers.common["x-api-key"] = token;
-  logger.info("Auth token updated for API client");
-}
-
-// Utility function to clear auth token
-export function clearAuthToken(): void {
-  // Remove authorization header
-  delete apiClient.defaults.headers.common["x-api-key"];
-  logger.info("Auth token cleared from API client");
-}
-
-// Export the configured axios instance
-export default apiClient;

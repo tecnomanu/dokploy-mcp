@@ -1,9 +1,12 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { ZodObject, ZodRawShape } from "zod";
+import { z } from "zod";
 import { zodToJsonSchema } from "zod-to-json-schema";
+import { safeTools } from "./env/safeTools.js";
 import { generatedTools } from "./generated/tools.js";
-import { createHandler } from "./handler.js";
+import { createHandler, createSafeHandler } from "./handler.js";
+import type { ToolDefinition } from "./types.js";
 import { createLogger } from "./utils/logger.js";
 
 const logger = createLogger("MCP-Server");
@@ -11,8 +14,11 @@ const logger = createLogger("MCP-Server");
 const JSON_SCHEMA_2020_12 = "https://json-schema.org/draft/2020-12/schema";
 const LARGE_TOOLSET_WARNING_THRESHOLD = 150;
 
+const STANDARD_TAGS = "project,environment,application,compose,domain,deployment,postgres,mysql";
+
 const TOOL_PRESETS = {
   all: null,
+  standard: STANDARD_TAGS,
   minimal: "project,application",
   core: "project,server,application",
   deploy: "project,environment,server,application,compose,domain,deployment",
@@ -38,11 +44,11 @@ function isToolPreset(value: string): value is ToolPreset {
 function getEnabledTools() {
   const enabledTags = process.env.DOKPLOY_ENABLED_TAGS;
   const disabledTags = parseTagList(process.env.DOKPLOY_DISABLED_TAGS);
-  const requestedPreset = process.env.DOKPLOY_TOOL_PRESET?.trim().toLowerCase() || "all";
-  const preset: ToolPreset = isToolPreset(requestedPreset) ? requestedPreset : "all";
+  const requestedPreset = process.env.DOKPLOY_TOOL_PRESET?.trim().toLowerCase() || "standard";
+  const preset: ToolPreset = isToolPreset(requestedPreset) ? requestedPreset : "standard";
 
   if (!isToolPreset(requestedPreset)) {
-    logger.warn("Unknown tool preset, falling back to all tools", {
+    logger.warn("Unknown tool preset, falling back to the standard preset", {
       requestedPreset,
       availablePresets: Object.keys(TOOL_PRESETS),
     });
@@ -152,13 +158,59 @@ function toDraft2020_12JsonSchema(schema: ZodObject<ZodRawShape>): Record<string
   return result;
 }
 
+/** Tag of the safe env/deploy tools; listing it in DOKPLOY_DISABLED_TAGS turns them off. */
+export const SAFE_TOOLS_TAG = "safe";
+
+const INSTANCE_FIELD = z
+  .string()
+  .optional()
+  .describe(
+    "Configured Dokploy instance to use. Omit for the default one (see dokploy-instances).",
+  );
+
+const ENV_REPLACE_WARNING =
+  "WARNING: replaces the WHOLE env string; any variable left out is deleted. To change single variables use env-set / env-unset instead. ";
+
+function writesWholeEnv(tool: ToolDefinition): boolean {
+  return (
+    tool.name.endsWith("-saveEnvironment") ||
+    ((tool.name === "compose-update" || tool.name === "application-update") &&
+      Object.hasOwn(tool.schema.shape, "env"))
+  );
+}
+
+function withInstance(tool: ToolDefinition): ToolDefinition {
+  return {
+    ...tool,
+    description: writesWholeEnv(tool)
+      ? `${ENV_REPLACE_WARNING}${tool.description}`
+      : tool.description,
+    schema: tool.schema.extend({ instance: INSTANCE_FIELD }),
+  };
+}
+
+function safeToolsEnabled(): boolean {
+  return !parseTagList(process.env.DOKPLOY_DISABLED_TAGS).has(SAFE_TOOLS_TAG);
+}
+
 export function createServer() {
   const server = new McpServer({
     name: "dokploy",
-    version: "2.0.0",
+    version: "1.0.0",
   });
 
-  const tools = getEnabledTools();
+  const tools = getEnabledTools().map(withInstance);
+  const safe = safeToolsEnabled() ? safeTools : [];
+
+  for (const tool of safe) {
+    server.tool(
+      tool.name,
+      tool.description,
+      tool.schema.shape,
+      tool.annotations,
+      createSafeHandler(tool),
+    );
+  }
 
   for (const tool of tools) {
     server.tool(
@@ -170,6 +222,13 @@ export function createServer() {
     );
   }
 
+  const safeList = safe.map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    inputSchema: toDraft2020_12JsonSchema(tool.schema),
+    annotations: tool.annotations,
+  }));
+
   const toolList = tools.map((tool) => ({
     name: tool.name,
     description: tool.description,
@@ -178,7 +237,7 @@ export function createServer() {
   }));
 
   server.server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: toolList,
+    tools: [...safeList, ...toolList],
   }));
 
   return server;

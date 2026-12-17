@@ -22,6 +22,23 @@ export class ResponseFormatter {
     };
   }
 
+  /** An error that still carries structured data (never secret values). */
+  static failure(message: string, data?: unknown): FormattedResponse {
+    return {
+      isError: true,
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify(
+            { success: false, error: message, ...(data !== undefined ? { data } : {}) },
+            null,
+            2,
+          ),
+        },
+      ],
+    };
+  }
+
   static error(message: string, details?: string): FormattedResponse {
     const errorData = {
       success: false,
